@@ -1,6 +1,7 @@
 #include <iostream>
 #include <cstdlib>
 #include <ctime>
+#include <utility>
 using namespace std;
 
 typedef enum 
@@ -30,11 +31,10 @@ class Position
 Position table[8][8];
 Position blank = {.color = EMPTY, .shape = ' '};
 
-
-bool check_column(int col, int start, int stop)
+int check_column(int col, int start, int stop)
 {
-    int i, top, down, j;
-    bool out = false;
+    // cout << "check col: " << col << endl;
+    int i, top, down, j, out = 0;
     for (i = start; i < stop; i++)
     {
         top = 0;
@@ -46,16 +46,16 @@ bool check_column(int col, int start, int stop)
             for (j = 0; j <= down; j++)
                 table[i + j][col] = blank;
             i += down;
-            out = true;
+            return down + 1;
         }
     }
-    return out;
+    return 0;
 }
 
-bool check_row(int row, int start, int stop)
+int check_row(int row, int start, int stop)
 {
-    int i, top, right, j;
-    bool out;
+    // cout << "check row: " << row << endl;
+    int i, top, right, j, out = 0;
     for (i = start; i < stop; i++)
     {
         top = 0;
@@ -67,11 +67,10 @@ bool check_row(int row, int start, int stop)
             for (j = 0; j <= right; j++)
                 table[row][i + j] = blank;
             i += right;
-            out = true;
+            return right + 1;
         }
     }
-    return out;
-
+    return 0;
 }
 
 Color gen_random_color()
@@ -112,9 +111,14 @@ bool fill_first_vertical(int col)
 
 void show()
 {
-    int i, j;    
+    int i, j;
+    cout << "  ";
+    for (j = 0; j < 8; j++)
+        cout << j << " ";
+    cout << endl;    
     for (i = 0; i < 8; i++)
     {
+        cout << i << " ";
         for (j = 0; j < 8; j++)
             printf("\033[%dm%c\033[0m ", table[i][j].color, table[i][j].shape);
         cout << endl;
@@ -125,7 +129,8 @@ void show()
 int main()
 {
     int i, j;
-    bool flag;
+    pair<int,int> m, n;
+    bool flag, x, y;
     srand(time(NULL));
     for (i = 0; i < 8; i++)
         for (j = 0; j < 8; j++)
@@ -133,10 +138,48 @@ int main()
     for (i = 0; i < 8; i++)
         fill_horizontal(i);
     show();
-    for (i = 0; i < 8; i++)
+    for (;;)
     {
-        cout << check_column(i, 0, 8) << " " << check_row(i, 0, 8) << endl;
+        do
+        {
+            flag = false;
+            for (i = 0; i < 8; i++)
+            {
+                x = check_column(i, 0, 8);
+                y = check_row(i, 0, 8);
+                flag = flag || x || y;
+            }
+            cout << "after check.\n";
+            show();
+
+            for (i = 0; i < 8; i++)
+                fill_horizontal(i);
+            cout << "after fill.\n";
+            show();
+        } while (flag);
+        cin >> m.first >> m.second;
+        cin >> n.first >> n.second;
+        swap(table[n.first][n.second], table[m.first][m.second]);
+        cout << "after swap\n";
+        show();
+        if (m.first == n.first)
+        {
+            x = check_column(m.second, 0, 8);
+            x = check_column(n.second, 0, 8) || x;
+            x = check_row(m.first, 0, 8) || x;
+        }
+        if (m.second == n.second)
+        {
+            x = check_row(m.first, 0, 8);
+            x = check_row(n.first, 0, 8) || x;
+            x = check_column(n.second, 0, 8) || x;
+        }
+        if (!x)
+            swap(table[n.first][n.second], table[m.first][m.second]);
+        else
+            cout << "true swapping!!" << endl;
+        cout << "after checking swap\n";
+        show();
     }
-    show();
     return 0;
 }
