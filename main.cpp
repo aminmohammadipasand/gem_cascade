@@ -3,6 +3,15 @@
 #include <cstdlib>
 #include <ctime>
 #include <utility>
+#include <thread>
+#include <chrono>
+#ifdef _WIN32
+#else
+    #include <unistd.h>
+    #include <termios.h>
+    #include <fcntl.h>
+#endif
+#define MEGA 1000000
 using namespace std;
 
 /* TODO: bomb, rocket, hint, board */
@@ -10,6 +19,7 @@ using namespace std;
 typedef enum 
 {
     BLANK = 0,
+    EXPLOTION = 5,
     RED = 31,
     GREEN,
     YELLOW,
@@ -22,22 +32,105 @@ class Position
 {
     public:
         Color color;
-        char shape = '@';
+        int shape;
+        int shapes[8] = {'@', '#', '*', '+', '&', '%', ' ', '0'};
         bool operator==(Position& other) 
         {
             if (this->color == other.color && this->shape == other.shape)
                 return true;
             return false;
         }
-        string display()
+        string display(bool is_selected)
         {
-            return "\033[" + to_string(this->color) + "m" + this->shape + "\033[0m";
+            if (is_selected)
+                return "\033[" + to_string(this->color + 10) + "m" + (char)(this->shape) + "\033[0m";
+            return "\033[" + to_string(this->color) + "m" + (char)(this->shape) + "\033[0m";
+        }
+        void set_color(Color color)
+        {
+            this->color = color;
+            if (color < 31)
+                this->shape = shapes[6 + color];
+            else
+                this->shape = '@';//shapes[color - 31];
         }
 };
 
 Position table[8][8];
 Position blank = {.color = BLANK, .shape = ' '};
 int score = 0, counter = 0;
+pair <int,int> m = {-1, -1}, n = {-1, -1};
+
+#ifdef _WIN32
+#else
+    void setNonCanonicalMode() 
+    {
+    struct termios tty;
+    tcgetattr(STDIN_FILENO, &tty);
+    tty.c_lflag &= ~(ICANON | ECHO);
+    tcsetattr(STDIN_FILENO, TCSANOW, &tty);
+    }
+
+    void restoreTerminal() 
+    {
+    struct termios tty;
+    tcgetattr(STDIN_FILENO, &tty);
+    tty.c_lflag |= (ICANON | ECHO);
+    tcsetattr(STDIN_FILENO, TCSANOW, &tty);
+    }
+
+    bool keyPressed() 
+    {
+    struct timeval tv = {0, 0};
+    fd_set fds;
+    FD_ZERO(&fds);
+    FD_SET(STDIN_FILENO, &fds);
+    return select(STDIN_FILENO + 1, &fds, NULL, NULL, &tv) > 0;
+    }
+
+    char getKey()
+    {
+    char ch;
+    read(STDIN_FILENO, &ch, 1);
+    return ch;
+    }
+
+#endif
+
+void clear()
+{
+    #ifdef _WIN32
+        system("cls");
+    #else
+        system("clear");
+    #endif
+}
+
+
+void show(string message)
+{
+    int i, j;
+    bool is_selected;
+    cout << "  ";
+    for (j = 0; j < 8; j++)
+        cout << j << " ";
+    cout << endl;    
+    for (i = 0; i < 8; i++)
+    {
+        cout << i << " ";
+        for (j = 0; j < 8; j++)
+        {
+            is_selected = (i == m.first && j == m.second) || (i == n.first && j == n.second);
+            cout << table[i][j].display(is_selected) << " ";
+        }
+        if (i == 7)
+            cout << message;
+        cout << endl;
+    }
+    cout << endl;   
+}
+
+
 
 int check_column(int col, int start, int stop)
 {
@@ -117,7 +210,7 @@ int check_row(int row, int start, int stop)
     return out;
 }
 
-Color gen_random_color()
+Color get_random_color()
 {
     Color out = (Color)(rand() % 6 + 31);
     return out;
@@ -132,7 +225,7 @@ bool fill_horizontal(int row)
         if (table[row][i] == blank)
         {
             out = true;
-            random_gem.color = gen_random_color();
+            random_gem.set_color(get_random_color());
             for (j = row; j > 0; j--)
                 table[j][i] = table[j - 1][i];
             table[0][i] = random_gem;
@@ -144,7 +237,7 @@ bool fill_first_vertical(int col)
 {
     int i, j;
     Position random_gem;
-    random_gem.color = gen_random_color();
+    random_gem.set_color(get_random_color());
     for (i = 0; i < 8; i++)
         if (table[i][col] == blank)
         {
@@ -289,120 +382,185 @@ void shuffle()
 
 void make_stable()
 {
-    bool flag, x;
+    bool flag, x, is_deleted;
     int i, num;
+    pair<int, int> holder;
+    holder = m;
+    m.first = -1; m.second = -1;
     do
     {
-        flag = false;
+        is_deleted = false;
         for (i = 0; i < 8; i++)
         {
             num = check_column(i, 0, 8);
+            is_deleted = is_deleted || num;
             score += (1 << counter) * 10 * num;
             num = check_row(i, 0, 8);
+            is_deleted = is_deleted || num;
             score += (1 << counter) * 10 * num;
         }
-        cout << "score: " << score << "\n";
-        for (i = 0; i < 8; i++)
+        if (is_deleted)
         {
-            x = fill_horizontal(i);
-            flag = flag || x;
+            clear();
+            show("");
+            this_thread::sleep_for(chrono::milliseconds(500));
         }
-        cout << "flag: " << flag << "\n";
-        if (flag)
+        if (is_deleted)
             counter++;
-    } while (flag);
-
+        do
+        {
+            flag = false;
+            for (i = 0; i < 8; i++)
+            {
+                x = fill_first_vertical(i);
+                flag = flag || x;
+            }
+            if (is_deleted)
+            {
+                clear();
+                show("");
+                this_thread::sleep_for(chrono::milliseconds(250));
+            }
+        } while (flag);
+    } while (is_deleted);
+    m = holder;
 }
 
 void check_deadlock()
 {
     vector<pair<int, pair<pair<int,int>,pair<int,int>>>> res;
     res = posible_actions();
+    pair<int, int> holder;
+    holder = m;
+    m.first = -1; m.second = -1;
     while (res.empty())
     {
+        clear();
+        show("      deadlock happened!");
+        this_thread::sleep_for(chrono::milliseconds(1000));
         shuffle();
+        clear();
+        show("      shuffeled.");
+        this_thread::sleep_for(chrono::milliseconds(1000));
         make_stable();
         res = posible_actions();
     }
-}
-
-void show()
-{
-    int i, j;
-    cout << "  ";
-    for (j = 0; j < 8; j++)
-        cout << j << " ";
-    cout << endl;    
-    for (i = 0; i < 8; i++)
-    {
-        cout << i << " ";
-        for (j = 0; j < 8; j++)
-            cout << table[i][j].display() << " ";
-        cout << endl;
-    }
-    cout << endl;   
+    m = holder;
 }
 
 int main()
 {
-    int i, j, num;
-    pair<int,int> m, n;
-    bool flag;
+    int i, j;
+    char key, key1, key2;
+    bool is_m_selected;
     srand(time(NULL));
     for (i = 0; i < 8; i++)
         for (j = 0; j < 8; j++)
             table[i][j] = blank;
     for (i = 0; i < 8; i++)
-        fill_horizontal(i);
-    for (;;)
     {
-        cout << "loop begins.\n";
-        cout << "1\n";
-        show();
+        fill_horizontal(i);
+        clear();
+        show("");
+        this_thread::sleep_for(chrono::milliseconds(250));
+    }
+    m.first = 0; m.second = 0;
+    while (true)
+    {
         make_stable();
-        counter = 0;
-        // stable status
-        cout << "2\n";
-        show();
         check_deadlock();
-        cout << "3\n";
-        show();
-        cin >> m.first >> m.second;
-        cin >> n.first >> n.second;
-        swap(table[n.first][n.second], table[m.first][m.second]);
-        cout << "after swap\n";
-        show();
-        if (m.first == n.first)
-        {
-            num = check_column(m.second, 0, 8);
-            score += 10 * num;
-            flag = num;
-            num = check_column(n.second, 0, 8);
-            score += 10 * num;
-            flag = num || flag;
-            num = check_row(m.first, 0, 8);
-            score += 10 * num;
-            flag = num || flag;
-        }
-        if (m.second == n.second)
-        {
-            num = check_row(m.first, 0, 8);
-            score += 10 * num;
-            flag = num;
-            num = check_row(n.first, 0, 8);
-            score += 10 * num;
-            flag = num || flag;
-            num = check_column(n.second, 0, 8);
-            score += 10 * num;
-            flag = num || flag;
-        }
-        if (!flag)
-            swap(table[n.first][n.second], table[m.first][m.second]);
-        else
-            cout << "true swapping!!" << endl;
-        cout << "after checking swap\n";
-        show();
-        cout << "score: " << score << endl;
+        is_m_selected = false;
+        n.first = -1; n.second = -1;
+        #ifdef _WIN32
+        #else
+            setNonCanonicalMode();
+            while (true)
+            {
+                if (keyPressed())
+                {
+                    key = getchar();
+                    if (key == 27)
+                    {
+                        key1 = getchar();
+                        key2 = getchar();
+                        if (key1 == '[')
+                        {
+                            if (is_m_selected)
+                                switch (key2)
+                                {
+                                    case 'A':
+                                        if (m.first > 0)
+                                        {
+                                            n.first = m.first - 1;
+                                            n.second = m.second;
+                                        } 
+                                        break;
+                                    case 'B':
+                                        if (m.first < 7)
+                                        {
+                                            n.first = m.first + 1;
+                                            n.second = m.second;
+                                        } 
+                                        break;
+                                    case 'D':
+                                        if (m.second > 0)
+                                        {
+                                            n.first = m.first;
+                                            n.second = m.second - 1;
+                                        } 
+                                        break;
+                                    case 'C':
+                                        if (m.second < 7)
+                                        {
+                                            n.first = m.first;
+                                            n.second = m.second + 1;
+                                        } 
+                                        break;
+                                }
+                            else
+                                switch (key2)
+                                {
+                                    case 'A':
+                                        if (m.first > 0) m.first--;
+                                        break;
+                                    case 'B':
+                                        if (m.first < 7) m.first++;
+                                        break;
+                                    case 'D':
+                                        if (m.second > 0) m.second--;
+                                        break;
+                                    case 'C':
+                                        if (m.second < 7) m.second++;
+                                        break;
+                                }
+                        }
+
+                    } else 
+                    {
+                        if (key == 10)
+                        {
+                            if (is_m_selected)
+                                break;
+                            is_m_selected = true;
+                            if (m.first > 0)
+                            {
+                                n.first = m.first - 1;
+                                n.second = m.second;
+                            } else
+                            {
+                                n.first = m.first + 1;
+                                n.second = m.second;
+                            }
+                        }
+                    }
+                    clear();
+                    show("");
+                    usleep(10000);
+                }
+            }
+            restoreTerminal();
+        #endif
+        
     }
     return 0;
 }
