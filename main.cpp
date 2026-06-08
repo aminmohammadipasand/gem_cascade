@@ -1,4 +1,5 @@
 #include <iostream>
+#include <vector>
 #include <cstdlib>
 #include <ctime>
 #include <utility>
@@ -27,6 +28,10 @@ class Position
             if (this->color == other.color && this->shape == other.shape)
                 return true;
             return false;
+        }
+        string display()
+        {
+            return "\033[" + to_string(this->color) + "m" + this->shape + "\033[0m";
         }
 };
 
@@ -151,6 +156,131 @@ bool fill_first_vertical(int col)
     return false;
 }
 
+vector<pair<int, pair<pair<int,int>,pair<int,int>>>> posible_actions()
+{
+    int i, j, k;
+    vector<pair<int, pair<pair<int,int>,pair<int,int>>>> res;
+    for (i = 0; i < 8; i++)
+    {
+        for (j = 0; j < 8 - 1; j++)
+        {
+            // vertical
+            if (table[j][i] == table[j + 1][i])
+            {
+                // 0##
+                if (j - 2 > 0 && table[j - 2][i] == table[j][i])
+                {
+                    // #0##
+                    if (j - 1 >= 0 && i + 1 < 8 && table[j - 1][i + 1] == table[j][i])
+                        res.push_back({4, {{j - 1, i}, {j - 1, i + 1}}});
+                    if (j - 1 >= 0 && i - 1 >= 0 && table[j - 1][i - 1] == table[j][i])
+                        res.push_back({4, {{j - 1, i}, {j - 1, i - 1}}});
+                    res.push_back({3, {{j - 1, i}, {j - 2, i}}});
+                } else
+                { 
+                    if (j - 1 >= 0 && i + 1 < 8 && table[j - 1][i + 1] == table[j][i])
+                        res.push_back({3, {{j - 1, i}, {j - 1, i + 1}}});
+                    if (j - 1 >= 0 && i - 1 >= 0 && table[j - 1][i - 1] == table[j][i])
+                        res.push_back({3, {{j - 1, i}, {j - 1, i - 1}}});
+                }
+                //##0
+                if (j + 3 < 8 && table[j + 3][i] == table[j][i])
+                {
+                    // ##0#
+                    if (j + 4 < 8 && table[j + 4][i] == table[j][i])
+                    {
+                        // ##0##
+                        if (j + 2 < 8 && i + 1 < 8 && table[j + 2][i + 1] == table[j][i])
+                            res.push_back({5, {{j + 2, i}, {j + 2, i + 1}}});
+                        if (j + 2 < 8 && i - 1 >= 0 && table[j + 2][i - 1] == table[j][i])
+                            res.push_back({5, {{j + 2, i}, {j + 2, i - 1}}});
+                    } else 
+                    {
+                        if (j + 2 < 8 && i + 1 < 8 && table[j + 2][i + 1] == table[j][i])
+                            res.push_back({4, {{j + 2, i}, {j + 2, i + 1}}});
+                        if (j + 2 < 8 && i - 1 >= 0 && table[j + 2][i - 1] == table[j][i])
+                            res.push_back({4, {{j + 2, i}, {j + 2, i - 1}}});
+                    }
+                    res.push_back({3, {{j + 2, i}, {j + 3, i}}});
+                } else
+                {
+                    if (j + 2 < 8 && i + 1 < 8 && table[j + 2][i + 1] == table[j][i])
+                        res.push_back({3, {{j + 2, i}, {j + 2, i + 1}}});
+                    if (j + 2 < 8 && i - 1 >= 0 && table[j + 2][i - 1] == table[j][i])
+                        res.push_back({3, {{j + 2, i}, {j + 2, i - 1}}});
+                }
+            } else if (j + 2 < 8 && table[j][i] == table[j + 2][i])
+            {
+                //#0#
+                if (i + 1 < 8 && table[j + 1][i + 1] == table[j][i])
+                    res.push_back({3, {{j + 1, i}, {j + 1, i + 1}}});
+                if (i - 1 >= 0 && table[j + 1][i - 1] == table[j][i])
+                    res.push_back({3, {{j + 1, i}, {j + 1, i - 1}}});
+            }
+            // horizontal
+            if (table[i][j] == table[i][j + 1])
+            {
+                // 0##
+                if (j - 2 > 0 && table[i][j - 2] == table[i][j])
+                {
+                    // #0##
+                    if (j - 1 >= 0 && i + 1 < 8 && table[i + 1][j - 1] == table[i][j])
+                        res.push_back({4, {{i, j - 1}, {i + 1, j - 1}}});
+                    if (j - 1 >= 0 && i - 1 >= 0 && table[i - 1][j - 1] == table[i][j])
+                        res.push_back({4, {{i, j - 1}, {i - 1, j - 1}}});
+                    res.push_back({3, {{i, j - 1}, {i, j - 2}}});
+                } else
+                { 
+                    if (j - 1 >= 0 && i + 1 < 8 && table[i + 1][j - 1] == table[i][j])
+                        res.push_back({3, {{i, j - 1}, {i + 1, j - 1}}});
+                    if (j - 1 >= 0 && i - 1 >= 0 && table[i - 1][j - 1] == table[i][j])
+                        res.push_back({3, {{i, j - 1}, {i - 1, j - 1}}});
+                }
+                //##0
+                if (j + 3 < 8 && table[i][j + 3] == table[i][j])
+                {
+                    // ##0#
+                    if (j + 4 < 8 && table[i][j + 4] == table[i][j])
+                    {
+                        // ##0##
+                        if (j + 2 < 8 && i + 1 < 8 && table[i + 1][j + 2] == table[i][j])
+                            res.push_back({5, {{i, j + 2}, {i + 1, j + 2}}});
+                        if (j + 2 < 8 && i - 1 >= 0 && table[i - 1][j + 2] == table[i][j])
+                            res.push_back({5, {{i, j + 2}, {i - 1, j + 2}}});
+                    } else 
+                    {
+                        if (j + 2 < 8 && i + 1 < 8 && table[i + 1][j + 2] == table[i][j])
+                            res.push_back({4, {{i, j + 2}, {i + 1, j + 2}}});
+                        if (j + 2 < 8 && i - 1 >= 0 && table[i - 1][j + 2] == table[i][j])
+                            res.push_back({4, {{i, j + 2}, {i - 1, j + 2}}});
+                    }
+                    res.push_back({3, {{i, j + 2}, {i, j + 3}}});
+                } else
+                {
+                    if (j + 2 < 8 && i + 1 < 8 && table[i + 1][j + 2] == table[i][j])
+                        res.push_back({3, {{i, j + 2}, {i + 1, j + 2}}});
+                    if (j + 2 < 8 && i - 1 >= 0 && table[i - 1][j + 2] == table[i][j])
+                        res.push_back({3, {{i, j + 2}, {i - 1, j + 2}}});
+                }
+            } else if (j + 2 < 8 && table[i][j] == table[i][j + 2])
+            {
+                //#0#
+                if (i + 1 < 8 && table[i + 1][j + 1] == table[i][j])
+                    res.push_back({3, {{i, j + 1}, {i + 1, j + 1}}});
+                if (i - 1 >= 0 && table[i - 1][j + 1] == table[i][j])
+                    res.push_back({3, {{i, j + 1}, {i - 1, j + 1}}});
+            }
+
+        }
+    }
+    return res;
+}
+
+void check_deadlock()
+{
+
+}
+
 void show()
 {
     int i, j;
@@ -162,7 +292,7 @@ void show()
     {
         cout << i << " ";
         for (j = 0; j < 8; j++)
-            printf("\033[%dm%c\033[0m ", table[i][j].color, table[i][j].shape);
+            cout << table[i][j].display() << " ";
         cout << endl;
     }
     cout << endl;   
@@ -206,6 +336,11 @@ int main()
             if (flag)
                 counter++;
         } while (flag);
+        // stable status
+        vector<pair<int, pair<pair<int,int>,pair<int,int>>>> res = posible_actions();
+        for (i = 0; i < res.size(); i++)
+            cout << res[i].first << " (" << res[i].second.first.first << ", " << res[i].second.first.second <<\
+             ") (" << res[i].second.second.first << ", " << res[i].second.second.second << ")\n";
         counter = 0;
         cin >> m.first >> m.second;
         cin >> n.first >> n.second;
