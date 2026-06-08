@@ -5,7 +5,7 @@
 #include <utility>
 using namespace std;
 
-/* TODO: deadlock, shuffle, bomb, rocket, hint, board */
+/* TODO: bomb, rocket, hint, board */
 
 typedef enum 
 {
@@ -37,7 +37,7 @@ class Position
 
 Position table[8][8];
 Position blank = {.color = BLANK, .shape = ' '};
-int score = 0;
+int score = 0, counter = 0;
 
 int check_column(int col, int start, int stop)
 {
@@ -276,9 +276,54 @@ vector<pair<int, pair<pair<int,int>,pair<int,int>>>> posible_actions()
     return res;
 }
 
+void shuffle()
+{
+    int i, j;
+    srand(time(NULL));
+    for (i = 0; i < 8 * 8; i++)
+    {
+        j = rand() % (8 * 8 - i) + i;
+        swap(table[i / (8 * 8)][i % (8 * 8)], table[j / (8 * 8)][j % (8 * 8)]);
+    }
+}
+
+void make_stable()
+{
+    bool flag, x;
+    int i, num;
+    do
+    {
+        flag = false;
+        for (i = 0; i < 8; i++)
+        {
+            num = check_column(i, 0, 8);
+            score += (1 << counter) * 10 * num;
+            num = check_row(i, 0, 8);
+            score += (1 << counter) * 10 * num;
+        }
+        cout << "score: " << score << "\n";
+        for (i = 0; i < 8; i++)
+        {
+            x = fill_horizontal(i);
+            flag = flag || x;
+        }
+        cout << "flag: " << flag << "\n";
+        if (flag)
+            counter++;
+    } while (flag);
+
+}
+
 void check_deadlock()
 {
-
+    vector<pair<int, pair<pair<int,int>,pair<int,int>>>> res;
+    res = posible_actions();
+    while (res.empty())
+    {
+        shuffle();
+        make_stable();
+        res = posible_actions();
+    }
 }
 
 void show()
@@ -300,48 +345,28 @@ void show()
 
 int main()
 {
-    int i, j, num, counter = 0;
+    int i, j, num;
     pair<int,int> m, n;
-    bool flag, x;
+    bool flag;
     srand(time(NULL));
     for (i = 0; i < 8; i++)
         for (j = 0; j < 8; j++)
             table[i][j] = blank;
     for (i = 0; i < 8; i++)
         fill_horizontal(i);
-    show();
     for (;;)
     {
         cout << "loop begins.\n";
-        do
-        {
-            flag = false;
-            for (i = 0; i < 8; i++)
-            {
-                num = check_column(i, 0, 8);
-                score += (1 << counter) * 10 * num;
-                num = check_row(i, 0, 8);
-                score += (1 << counter) * 10 * num;
-            }
-            cout << "score: " << score << "\nafter check.\n";
-            show();
-
-            for (i = 0; i < 8; i++)
-            {
-                x = fill_horizontal(i);
-                flag = flag || x;
-            }
-            cout << "flag: " << flag << "\nafter fill.\n";
-            show();
-            if (flag)
-                counter++;
-        } while (flag);
-        // stable status
-        vector<pair<int, pair<pair<int,int>,pair<int,int>>>> res = posible_actions();
-        for (i = 0; i < res.size(); i++)
-            cout << res[i].first << " (" << res[i].second.first.first << ", " << res[i].second.first.second <<\
-             ") (" << res[i].second.second.first << ", " << res[i].second.second.second << ")\n";
+        cout << "1\n";
+        show();
+        make_stable();
         counter = 0;
+        // stable status
+        cout << "2\n";
+        show();
+        check_deadlock();
+        cout << "3\n";
+        show();
         cin >> m.first >> m.second;
         cin >> n.first >> n.second;
         swap(table[n.first][n.second], table[m.first][m.second]);
