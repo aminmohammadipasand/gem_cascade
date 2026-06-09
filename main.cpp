@@ -14,7 +14,7 @@
 #define MEGA 1000000
 using namespace std;
 
-/* TODO: bomb, rocket, hint, board */
+/* TODO: bomb, rocket, hint*/
 
 typedef enum 
 {
@@ -107,10 +107,11 @@ void clear()
 }
 
 
-void show(string message)
+void show(string message, bool highlight_show)
 {
     int i, j;
     bool is_selected;
+    printf("score: %d    \033[mx%d\033[0m\n", score, 1 << counter);
     cout << "  ";
     for (j = 0; j < 8; j++)
         cout << j << " ";
@@ -120,7 +121,7 @@ void show(string message)
         cout << i << " ";
         for (j = 0; j < 8; j++)
         {
-            is_selected = (i == m.first && j == m.second) || (i == n.first && j == n.second);
+            is_selected = ((i == m.first && j == m.second) || (i == n.first && j == n.second)) && highlight_show;
             cout << table[i][j].display(is_selected) << " ";
         }
         if (i == 7)
@@ -244,7 +245,7 @@ bool fill_first_vertical(int col)
             for (j = i; j > 0; j--)
                 table[j][col] = table[j - 1][col];
             table[0][col] = random_gem;
-            return (i < 7 && table[i + 1][col] == blank);
+            return true;
         }
     return false;
 }
@@ -384,9 +385,6 @@ void make_stable()
 {
     bool flag, x, is_deleted;
     int i, num;
-    pair<int, int> holder;
-    holder = m;
-    m.first = -1; m.second = -1;
     do
     {
         is_deleted = false;
@@ -402,11 +400,9 @@ void make_stable()
         if (is_deleted)
         {
             clear();
-            show("");
+            show("", false);
             this_thread::sleep_for(chrono::milliseconds(500));
         }
-        if (is_deleted)
-            counter++;
         do
         {
             flag = false;
@@ -415,44 +411,46 @@ void make_stable()
                 x = fill_first_vertical(i);
                 flag = flag || x;
             }
-            if (is_deleted)
+            if (flag)
             {
                 clear();
-                show("");
+                show("", false);
                 this_thread::sleep_for(chrono::milliseconds(250));
             }
+            is_deleted = is_deleted || flag;
         } while (flag);
+        cout << "is deleted: " << is_deleted << endl;
+        if (is_deleted)
+            counter++;
     } while (is_deleted);
-    m = holder;
+    clear();
+    show("", false);
+    counter = 0;
 }
 
 void check_deadlock()
 {
     vector<pair<int, pair<pair<int,int>,pair<int,int>>>> res;
     res = posible_actions();
-    pair<int, int> holder;
-    holder = m;
-    m.first = -1; m.second = -1;
     while (res.empty())
     {
         clear();
-        show("      deadlock happened!");
+        show("          deadlock happened!", false);
         this_thread::sleep_for(chrono::milliseconds(1000));
         shuffle();
         clear();
-        show("      shuffeled.");
+        show("          shuffeled.", false);
         this_thread::sleep_for(chrono::milliseconds(1000));
         make_stable();
         res = posible_actions();
     }
-    m = holder;
 }
 
 int main()
 {
-    int i, j;
+    int i, j, num;
     char key, key1, key2;
-    bool is_m_selected;
+    bool is_m_selected, is_matched;
     srand(time(NULL));
     for (i = 0; i < 8; i++)
         for (j = 0; j < 8; j++)
@@ -461,7 +459,7 @@ int main()
     {
         fill_horizontal(i);
         clear();
-        show("");
+        show("", false);
         this_thread::sleep_for(chrono::milliseconds(250));
     }
     m.first = 0; m.second = 0;
@@ -474,6 +472,8 @@ int main()
         #ifdef _WIN32
         #else
             setNonCanonicalMode();
+            clear();
+            show("          use the arrow keys and select with Enter.", true);
             while (true)
             {
                 if (keyPressed())
@@ -554,13 +554,50 @@ int main()
                         }
                     }
                     clear();
-                    show("");
+                    show("", true);
                     usleep(10000);
                 }
             }
             restoreTerminal();
         #endif
-        
+        swap(table[m.first][m.second], table[n.first][n.second]);
+        clear();
+        show("", false);
+        this_thread::sleep_for(chrono::milliseconds(500));
+        is_matched = false;
+        if (m.first == n.first)
+        {
+            num = check_column(m.second, 0, 8);
+            score += 10 * num;
+            is_matched = is_matched || num;
+            num = check_column(n.second, 0, 8);
+            score += 10 * num;
+            is_matched = is_matched || num;
+            num = check_row(m.first, 0, 8);
+            score += 10 * num;
+            is_matched = is_matched || num;
+        } else 
+        {
+            num = check_row(m.first, 0, 8);
+            score += 10 * num;
+            is_matched = is_matched || num;
+            num = check_row(n.first, 0, 8);
+            score += 10 * num;
+            is_matched = is_matched || num;
+            num = check_column(m.second, 0, 8);
+            score += 10 * num;
+            is_matched = is_matched || num;
+        }
+        if (!is_matched)
+        {
+            clear();
+            show("          \033[7mfalse swap!!\033[0m", false);
+            this_thread::sleep_for(chrono::milliseconds(1000));
+            swap(table[m.first][m.second], table[n.first][n.second]);
+        }
+        clear();
+        show("", false);
+        this_thread::sleep_for(chrono::milliseconds(250));
     }
     return 0;
 }

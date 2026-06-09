@@ -40,7 +40,9 @@ int main() {
     setNonCanonicalMode();
     
     std::cout << "Game controls: Use WASD or arrow keys (press 'q' to quit)\n";
-    
+    for (int i = 0; i < 200; i++)
+        printf("%d \033[%dmhello\033[0m\n", i, i);
+
     char key;
     while (true) {
         if (keyPressed()) {
@@ -76,6 +78,5 @@ int main() {
         // Game logic here
         usleep(10000);  // Small delay to prevent CPU overload
     }
-    
     return 0;
 }
