@@ -1,5 +1,7 @@
 #include <iostream>
+#include <string>
 #include <vector>
+#include <math.h>
 #include <cstdlib>
 #include <ctime>
 #include <utility>
@@ -14,7 +16,7 @@
 #define MEGA 1000000
 using namespace std;
 
-/* TODO: bomb, rocket, hint*/
+/* TODO: bomb, rocket, hint, timer, saving menu, login menu*/
 
 typedef enum 
 {
@@ -27,6 +29,13 @@ typedef enum
     PINK,
     LBLUE
 } Color;
+
+typedef enum 
+{
+    NORMAL,
+    ROCKET,
+    BOMB
+} Mode;
 
 class Position
 {
@@ -58,8 +67,18 @@ class Position
 
 Position table[8][8];
 Position blank = {.color = BLANK, .shape = ' '};
+Mode mode = NORMAL;
 int score = 0, counter = 0;
+bool is_m_selected;
 pair <int,int> m = {-1, -1}, n = {-1, -1};
+const string RESET = "\033[0m";
+const string HIGHLIGHT = "\033[7m";
+const string DISABLE = "\033[2m";
+const string BOLD = "\033[1m";
+const string BLINKING = "\033[5m";
+const string WARNING = "\033[93m";
+
+
 
 #ifdef _WIN32
 #else
@@ -111,7 +130,7 @@ void show(string message, bool highlight_show)
 {
     int i, j;
     bool is_selected;
-    printf("score: %d    \033[mx%d\033[0m\n", score, 1 << counter);
+    printf("score: %d    %sx%d%s\n", score, BOLD.c_str(), 1 << counter, RESET.c_str());
     cout << "  ";
     for (j = 0; j < 8; j++)
         cout << j << " ";
@@ -119,18 +138,64 @@ void show(string message, bool highlight_show)
     for (i = 0; i < 8; i++)
     {
         cout << i << " ";
-        for (j = 0; j < 8; j++)
+        if (mode == NORMAL || (mode == ROCKET && !is_m_selected))
+            for (j = 0; j < 8; j++)
+            {
+                is_selected = (i == m.first && j == m.second);
+                if (is_m_selected)
+                    is_selected = is_selected || (i == n.first && j == n.second);
+                is_selected = is_selected && highlight_show;
+                cout << table[i][j].display(is_selected) << " ";
+            }
+        else if (mode == ROCKET)
         {
-            is_selected = ((i == m.first && j == m.second) || (i == n.first && j == n.second)) && highlight_show;
-            cout << table[i][j].display(is_selected) << " ";
-        }
+            for (j = 0; j < 8; j++)
+            {
+                if (m.first == n.first)
+                    is_selected = i == m.first;
+                else
+                    is_selected = j == m.second;
+                is_selected = is_selected && highlight_show;
+                cout << table[i][j].display(is_selected) << " ";
+            }
+
+        } else if (mode == BOMB)
+            for (j = 0; j < 8; j++)
+            {
+                is_selected = abs(i - m.first) <= 1 && abs(j - m.second) <= 1;
+                is_selected = is_selected && highlight_show;
+                cout << table[i][j].display(is_selected) << " ";
+            }
+
         if (i == 7)
             cout << message;
         cout << endl;
     }
-    cout << endl;   
+    if (mode == BOMB)
+        cout << BLINKING + "Bomb[b]: 120" + RESET;
+    else if (score >= 120)
+        cout << "Bomb[b]: 120";
+    else
+        cout << DISABLE + "Bomb[b]: 120" + RESET;
+    cout << "   ";
+    if (mode == ROCKET)
+        cout << BLINKING + "Rocket[r]: 100" + RESET;
+    else if (score >= 100)
+        cout << "Rocket[r]: 100";
+    else
+        cout << DISABLE + "Rocket[r]: 100" + RESET;
+    cout << "   ";
+    if (score >= 70)
+        cout << "Hint[h]: 70";
+    else
+        cout << DISABLE + "Hint[h]: 70" + RESET;
+    cout << endl;
+    if (is_m_selected || mode)
+        cout << "Cancel[c]" << endl;
+    else
+        cout << DISABLE + "Cancel[c]" + RESET << endl;
+    cout << "Save & Exit[s]" << endl;
 }
-
 
 
 int check_column(int col, int start, int stop)
@@ -450,7 +515,7 @@ int main()
 {
     int i, j, num;
     char key, key1, key2;
-    bool is_m_selected, is_matched;
+    bool is_matched;
     srand(time(NULL));
     for (i = 0; i < 8; i++)
         for (j = 0; j < 8; j++)
@@ -539,8 +604,17 @@ int main()
                     {
                         if (key == 10)
                         {
-                            if (is_m_selected)
+                            if (mode == BOMB)
+                            {
+                                score -= 120;
                                 break;
+                            }
+                            if (is_m_selected)
+                            {
+                                if (mode == ROCKET)
+                                    score -= 100;
+                                break;
+                            }
                             is_m_selected = true;
                             if (m.first > 0)
                             {
@@ -551,6 +625,39 @@ int main()
                                 n.first = m.first + 1;
                                 n.second = m.second;
                             }
+                        } else if (key == 'b')
+                        {
+                            if (score >= 120)
+                            {
+                                mode = BOMB;
+                                is_m_selected = false;
+                            } else
+                            {
+                                clear();
+                                show("      " + HIGHLIGHT + "not enough score!" + RESET, true);
+                                usleep(1 * MEGA);
+                            }
+                        } else if (key == 'r')
+                        {
+                            if (score >= 100)
+                            {
+                                mode = ROCKET;
+                                is_m_selected = false;
+                            } else
+                            {
+                                clear();
+                                show("      " + HIGHLIGHT + "not enough score!" + RESET, true);
+                                usleep(1 * MEGA);
+                            }
+                        } else if (key == 'h')
+                        {
+
+                        } else if (key == 'c')
+                        {
+                            if (is_m_selected)
+                                is_m_selected = false;
+                            else
+                                mode = NORMAL;
                         }
                     }
                     clear();
@@ -560,41 +667,65 @@ int main()
             }
             restoreTerminal();
         #endif
-        swap(table[m.first][m.second], table[n.first][n.second]);
-        clear();
-        show("", false);
-        this_thread::sleep_for(chrono::milliseconds(500));
-        is_matched = false;
-        if (m.first == n.first)
+        switch (mode)
         {
-            num = check_column(m.second, 0, 8);
-            score += 10 * num;
-            is_matched = is_matched || num;
-            num = check_column(n.second, 0, 8);
-            score += 10 * num;
-            is_matched = is_matched || num;
-            num = check_row(m.first, 0, 8);
-            score += 10 * num;
-            is_matched = is_matched || num;
-        } else 
-        {
-            num = check_row(m.first, 0, 8);
-            score += 10 * num;
-            is_matched = is_matched || num;
-            num = check_row(n.first, 0, 8);
-            score += 10 * num;
-            is_matched = is_matched || num;
-            num = check_column(m.second, 0, 8);
-            score += 10 * num;
-            is_matched = is_matched || num;
+            case NORMAL:
+                swap(table[m.first][m.second], table[n.first][n.second]);
+                clear();
+                show("", false);
+                this_thread::sleep_for(chrono::milliseconds(500));
+                is_matched = false;
+                if (m.first == n.first)
+                {
+                    num = check_column(m.second, 0, 8);
+                    score += 10 * num;
+                    is_matched = is_matched || num;
+                    num = check_column(n.second, 0, 8);
+                    score += 10 * num;
+                    is_matched = is_matched || num;
+                    num = check_row(m.first, 0, 8);
+                    score += 10 * num;
+                    is_matched = is_matched || num;
+                } else 
+                {
+                    num = check_row(m.first, 0, 8);
+                    score += 10 * num;
+                    is_matched = is_matched || num;
+                    num = check_row(n.first, 0, 8);
+                    score += 10 * num;
+                    is_matched = is_matched || num;
+                    num = check_column(m.second, 0, 8);
+                    score += 10 * num;
+                    is_matched = is_matched || num;
+                }
+                if (!is_matched)
+                {
+                    clear();
+                    show("          " + WARNING + "false swap!!" + RESET, false);
+                    this_thread::sleep_for(chrono::milliseconds(1000));
+                    swap(table[m.first][m.second], table[n.first][n.second]);
+                }
+                break;
+            case BOMB:
+                for (i = m.first - 1; i <= m.first + 1; i++)
+                    for (j = m.second - 1; j <= m.second + 1; j++)
+                        if (i >= 0 && i < 8 && j < 8 && j >= 0)
+                        {
+                            table[i][j] = blank;
+                            score += 10;
+                        }
+                break;
+            case ROCKET:
+                if (m.first == n.first)
+                    for (i = 0; i < 8; i++)
+                        table[m.first][i] = blank;
+                else
+                    for (i = 0; i < 8; i++)
+                        table[i][m.second] = blank;
+                score += 8 * 10;
+                break;
         }
-        if (!is_matched)
-        {
-            clear();
-            show("          \033[7mfalse swap!!\033[0m", false);
-            this_thread::sleep_for(chrono::milliseconds(1000));
-            swap(table[m.first][m.second], table[n.first][n.second]);
-        }
+        mode = NORMAL;
         clear();
         show("", false);
         this_thread::sleep_for(chrono::milliseconds(250));
