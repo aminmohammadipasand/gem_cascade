@@ -516,6 +516,8 @@ int main()
     int i, j, num;
     char key, key1, key2;
     bool is_matched;
+    vector<pair<int, pair<pair<int,int>,pair<int,int>>>> states;
+    pair<int, pair<pair<int,int>,pair<int,int>>> best_state;
     srand(time(NULL));
     for (i = 0; i < 8; i++)
         for (j = 0; j < 8; j++)
@@ -651,7 +653,23 @@ int main()
                             }
                         } else if (key == 'h')
                         {
-
+                            if (score >= 70)
+                            {
+                                states = posible_actions();
+                                is_m_selected = true;
+                                best_state.first = 0;
+                                for (i = 0; i < states.size(); i++)
+                                    if (states[i].first > best_state.first)
+                                        best_state = states[i];
+                                m = best_state.second.first;
+                                n = best_state.second.second;
+                                score -= 70;
+                            } else
+                            {                                
+                                clear();
+                                show("      " + HIGHLIGHT + "not enough score!" + RESET, true);
+                                usleep(1 * MEGA);
+                            }
                         } else if (key == 'c')
                         {
                             if (is_m_selected)
