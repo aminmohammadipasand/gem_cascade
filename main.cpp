@@ -1,6 +1,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <fstream>
 #include <math.h>
 #include <cstdlib>
 #include <ctime>
@@ -16,7 +17,7 @@
 #define MEGA 1000000
 using namespace std;
 
-/* TODO: bomb, rocket, hint, timer, saving menu, login menu*/
+/* TODO: timer, saving menu, login menu*/
 
 typedef enum 
 {
@@ -41,8 +42,8 @@ class Position
 {
     public:
         Color color;
-        int shape;
-        int shapes[8] = {'@', '#', '*', '+', '&', '%', ' ', '0'};
+        char shape;
+        char shapes[8] = {'@', '#', '*', '+', '&', '%', ' ', '0'};
         bool operator==(Position& other) 
         {
             if (this->color == other.color && this->shape == other.shape)
@@ -62,6 +63,10 @@ class Position
                 this->shape = shapes[6 + color];
             else
                 this->shape = '@';//shapes[color - 31];
+        }
+        string put_csv_format()
+        {
+            return to_string(this->color) + "," + this->shape;
         }
 };
 
@@ -511,6 +516,64 @@ void check_deadlock()
     }
 }
 
+bool save_table()
+{
+    int i, j;
+    fstream table_file;
+    table_file.open("table.csv", ios::out);
+    if (!table_file.is_open()) return false;
+    for (i = 0; i < 8; i++)
+        for (j = 0; j < 8; j++)
+            table_file << table[i][j].put_csv_format() << ((j==7) ? "\n" : ",");
+    return true;
+}
+
+bool read_table()
+{
+    int i, j, k;
+    fstream table_file;
+    string row;
+    string data;
+    char ch;
+    Position p;
+    table_file.open("table.csv", ios::in);
+    if (!table_file.is_open()) return false;
+    for (i = 0; i < 8; i++)
+    {   
+        if (!getline(table_file, row)) return false;
+        k = 0;
+        row += '\n';
+        cout << row;
+        for (j = 0; j < 8; j++)
+        {
+            data = "";
+            if (k > ((int)row.size() - 1)) return false;
+            ch = row[k++];
+            while (ch != ',')
+            {
+                data += ch;
+                if (k > row.size() - 1) return false;
+                ch = row[k++];
+            }
+            if (data.empty()) return false;
+            p.color = (Color)stoi(data);
+            data = "";
+            if (k > row.size() - 1) return false;
+            ch = row[k++];
+            while (ch != ',' && ch != '\n')
+            {
+                data += ch;
+                if (k > row.size() - 1) return false;
+                ch = row[k++];
+            }
+            if (data.empty() || data.size() > 1) return false;
+            p.shape = data[0];
+            table[i][j] = p;
+        }
+    }
+    return true;
+}
+
 int main()
 {
     int i, j, num;
@@ -534,6 +597,7 @@ int main()
     {
         make_stable();
         check_deadlock();
+        save_table();
         is_m_selected = false;
         n.first = -1; n.second = -1;
         #ifdef _WIN32
