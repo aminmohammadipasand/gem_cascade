@@ -73,8 +73,8 @@ class Position
 Position table[8][8];
 Position blank = {.color = BLANK, .shape = ' '};
 Mode mode = NORMAL;
-int score = 0, counter = 0;
-bool is_m_selected;
+int score = 0, counter = 0, scored = 0;
+bool is_m_selected, old_game;
 pair <int,int> m = {-1, -1}, n = {-1, -1};
 const string RESET = "\033[0m";
 const string HIGHLIGHT = "\033[7m";
@@ -130,12 +130,11 @@ void clear()
     #endif
 }
 
-
 void show(string message, bool highlight_show)
 {
     int i, j;
     bool is_selected;
-    printf("score: %d    %sx%d%s\n", score, BOLD.c_str(), 1 << counter, RESET.c_str());
+    printf("score: %d    %sx%d%s\n", score, (counter)?WARNING.c_str():BOLD.c_str(), 1 << counter, RESET.c_str());
     cout << "  ";
     for (j = 0; j < 8; j++)
         cout << j << " ";
@@ -201,7 +200,6 @@ void show(string message, bool highlight_show)
         cout << DISABLE + "Cancel[c]" + RESET << endl;
     cout << "Save & Exit[s]" << endl;
 }
-
 
 int check_column(int col, int start, int stop)
 {
@@ -458,19 +456,27 @@ void make_stable()
     do
     {
         is_deleted = false;
+        scored = 0;
         for (i = 0; i < 8; i++)
         {
             num = check_column(i, 0, 8);
             is_deleted = is_deleted || num;
             score += (1 << counter) * 10 * num;
+            scored += (1 << counter) * 10 * num;
             num = check_row(i, 0, 8);
             is_deleted = is_deleted || num;
             score += (1 << counter) * 10 * num;
+            scored += (1 << counter) * 10 * num;
         }
         if (is_deleted)
         {
             clear();
-            show("", false);
+            if (scored)
+            {
+                show("      " + WARNING + "+" + to_string(scored) + RESET, false);
+                this_thread::sleep_for(chrono::milliseconds(500));
+            } else
+                show("", false);
             this_thread::sleep_for(chrono::milliseconds(500));
         }
         do
@@ -489,7 +495,6 @@ void make_stable()
             }
             is_deleted = is_deleted || flag;
         } while (flag);
-        cout << "is deleted: " << is_deleted << endl;
         if (is_deleted)
             counter++;
     } while (is_deleted);
@@ -525,6 +530,7 @@ bool save_table()
     for (i = 0; i < 8; i++)
         for (j = 0; j < 8; j++)
             table_file << table[i][j].put_csv_format() << ((j==7) ? "\n" : ",");
+    table_file.close();
     return true;
 }
 
@@ -537,44 +543,147 @@ bool read_table()
     char ch;
     Position p;
     table_file.open("table.csv", ios::in);
-    if (!table_file.is_open()) return false;
+    if (!table_file.is_open())     
+        return false;
     for (i = 0; i < 8; i++)
     {   
-        if (!getline(table_file, row)) return false;
+        if (!getline(table_file, row)) 
+        {
+            table_file.close();
+            return false;
+        }
         k = 0;
         row += '\n';
-        cout << row;
         for (j = 0; j < 8; j++)
         {
             data = "";
-            if (k > ((int)row.size() - 1)) return false;
+            if (k > ((int)row.size() - 1)) 
+            {      
+                table_file.close();
+                return false;
+            }
             ch = row[k++];
             while (ch != ',')
             {
                 data += ch;
-                if (k > row.size() - 1) return false;
+                if (k > row.size() - 1) 
+                {    
+                    table_file.close();
+                    return false;
+                }
                 ch = row[k++];
             }
-            if (data.empty()) return false;
+            if (data.empty()) 
+            {    
+                table_file.close();
+                return false;
+            }
             p.color = (Color)stoi(data);
             data = "";
-            if (k > row.size() - 1) return false;
+            if (k > row.size() - 1) 
+            {    
+                table_file.close();
+                return false;
+            }
             ch = row[k++];
             while (ch != ',' && ch != '\n')
             {
                 data += ch;
-                if (k > row.size() - 1) return false;
+                if (k > row.size() - 1) 
+                {    
+                    table_file.close();
+                    return false;
+                }
                 ch = row[k++];
             }
-            if (data.empty() || data.size() > 1) return false;
+            if (data.empty() || data.size() > 1) 
+            {    
+                table_file.close();
+                return false;
+            }
             p.shape = data[0];
             table[i][j] = p;
         }
     }
+    table_file.close();
     return true;
 }
 
-int main()
+bool save_data()
+{
+    fstream data_file;
+    data_file.open("game.data", ios::out);
+    if (data_file.is_open())
+    {
+        data_file << score << endl << mode << endl;
+        data_file.close();
+        return true;
+    }
+    return false;
+}
+
+bool read_data()
+{
+    fstream data_file;
+    string line1, line2;
+    data_file.open("game.data", ios::in);
+    if (data_file.is_open())
+    {
+        if (getline(data_file, line1) && getline(data_file, line2))
+        {
+            score = stoi(line1);
+            mode = (Mode)stoi(line2);
+            data_file.close();
+            return true;
+        }
+        data_file.close();
+        return false;
+    }
+    return false;
+}
+
+bool is_exist(string file_name)
+{
+    fstream file;
+    file.open(file_name, ios::in);
+    if (file.is_open())
+    {
+        file.close();
+        return true;
+    }
+    return false;
+}
+
+void display_menu(int n)
+{
+    cout << BOLD + " Welcome to Gem Cascading" + RESET << endl;
+    switch (n)
+    {
+    case 0:
+        cout << HIGHLIGHT + " New Game" + RESET << endl;
+        if (old_game)
+            cout << " Load Last Game" << endl;
+        else 
+            cout << DISABLE + " Load Last Game" + RESET << endl;
+        cout << " Exit" << endl;
+        break;
+    case 1:
+        cout <<  " New Game" << endl;
+        cout << HIGHLIGHT + " Load Last Game" + RESET << endl;
+        cout << " Exit" << endl;
+        break;
+    case 2:
+        cout << " New Game" << endl;
+        if (old_game)
+            cout << " Load Last Game" << endl;
+        else 
+            cout << DISABLE + " Load Last Game" + RESET << endl;
+        cout << HIGHLIGHT + " Exit" + RESET << endl;
+        break;
+    }
+}
+
+int main() 
 {
     int i, j, num;
     char key, key1, key2;
@@ -582,16 +691,80 @@ int main()
     vector<pair<int, pair<pair<int,int>,pair<int,int>>>> states;
     pair<int, pair<pair<int,int>,pair<int,int>>> best_state;
     srand(time(NULL));
-    for (i = 0; i < 8; i++)
-        for (j = 0; j < 8; j++)
-            table[i][j] = blank;
-    for (i = 0; i < 8; i++)
-    {
-        fill_horizontal(i);
+    old_game = is_exist("table.csv") && is_exist("game.data");
+    #ifdef _WIN32
+    #else
+        setNonCanonicalMode();
         clear();
-        show("", false);
-        this_thread::sleep_for(chrono::milliseconds(250));
-    }
+        display_menu(counter);
+        while (true)
+        {
+            if (keyPressed())
+            {
+                key = getchar();
+                if (key == 27)
+                {
+                    key1 = getchar();
+                    key2 = getchar();
+                    if (key1 == '[')
+                    {
+                        if (key2 == 'A')
+                        {
+                            counter = (3 + (counter - 1)) % 3;
+                            if (counter == 1 && !old_game)
+                                counter--;
+                        }
+                        else if (key2 == 'B')
+                        {
+                            counter = (3 + (counter + 1)) % 3;
+                            if (counter == 1 && !old_game)
+                                counter++;
+                        }
+                    }
+                } else 
+                {
+                    if (key == 10)
+                    {
+                        if (counter == 0)
+                        {
+                            clear();
+                            cout << "Making new game..." << endl;
+                            usleep(1 * MEGA);
+                            for (i = 0; i < 8; i++)
+                                for (j = 0; j < 8; j++)
+                                    table[i][j] = blank;
+                            for (i = 0; i < 8; i++)
+                            {
+                                fill_horizontal(i);
+                                clear();
+                                show("", false);
+                                usleep(0.25 * MEGA);
+                            }
+                            break;
+                        } else if (counter == 1)
+                        {
+                            read_table();
+                            read_data();
+                            clear();
+                            cout << "Loading game data..." << endl;
+                            usleep(1 * MEGA);
+                            break;
+                        } else if (counter == 2)
+                        {
+                            clear();
+                            usleep(.5 * MEGA);
+                            return 0;
+                        }
+                    }
+                }
+                clear();
+                display_menu(counter);
+                usleep(100000);
+            }
+        }
+        restoreTerminal();
+    #endif
+    counter = 0;
     m.first = 0; m.second = 0;
     while (true)
     {
@@ -600,6 +773,7 @@ int main()
         save_table();
         is_m_selected = false;
         n.first = -1; n.second = -1;
+        scored = 0;
         #ifdef _WIN32
         #else
             setNonCanonicalMode();
@@ -673,12 +847,14 @@ int main()
                             if (mode == BOMB)
                             {
                                 score -= 120;
+                                scored -= 120;
                                 break;
                             }
                             if (is_m_selected)
                             {
                                 if (mode == ROCKET)
                                     score -= 100;
+                                    scored -= 100;
                                 break;
                             }
                             is_m_selected = true;
@@ -728,6 +904,7 @@ int main()
                                 m = best_state.second.first;
                                 n = best_state.second.second;
                                 score -= 70;
+                                scored -= 70;
                             } else
                             {                                
                                 clear();
@@ -740,15 +917,29 @@ int main()
                                 is_m_selected = false;
                             else
                                 mode = NORMAL;
+                        } else if (key == 's')
+                        {
+                            save_data();
+                            save_table();
+                            clear();
+                            cout << "Saving the game..." << endl;
+                            usleep(1 * MEGA);
+                            return 0;
                         }
                     }
                     clear();
-                    show("", true);
+                    if (scored)
+                    {
+                        show("      " + WARNING +  to_string(scored) + RESET, true);
+                        usleep(1 * MEGA);
+                    } else
+                        show("", true);
                     usleep(10000);
                 }
             }
             restoreTerminal();
         #endif
+        scored = 0;
         switch (mode)
         {
             case NORMAL:
@@ -761,23 +952,29 @@ int main()
                 {
                     num = check_column(m.second, 0, 8);
                     score += 10 * num;
+                    scored += 10 * num;
                     is_matched = is_matched || num;
                     num = check_column(n.second, 0, 8);
                     score += 10 * num;
+                    scored += 10 * num;
                     is_matched = is_matched || num;
                     num = check_row(m.first, 0, 8);
                     score += 10 * num;
+                    scored += 10 * num;
                     is_matched = is_matched || num;
                 } else 
                 {
                     num = check_row(m.first, 0, 8);
                     score += 10 * num;
+                    scored += 10 * num;
                     is_matched = is_matched || num;
                     num = check_row(n.first, 0, 8);
                     score += 10 * num;
+                    scored += 10 * num;
                     is_matched = is_matched || num;
                     num = check_column(m.second, 0, 8);
                     score += 10 * num;
+                    scored += 10 * num;
                     is_matched = is_matched || num;
                 }
                 if (!is_matched)
@@ -795,6 +992,7 @@ int main()
                         {
                             table[i][j] = blank;
                             score += 10;
+                            scored += 10;
                         }
                 break;
             case ROCKET:
@@ -805,11 +1003,17 @@ int main()
                     for (i = 0; i < 8; i++)
                         table[i][m.second] = blank;
                 score += 8 * 10;
+                scored += 8 * 10;
                 break;
         }
         mode = NORMAL;
         clear();
-        show("", false);
+        if (scored)
+        {
+            show("      " + WARNING + "+" + to_string(scored) + RESET, false);
+            this_thread::sleep_for(chrono::milliseconds(750));
+        } else
+            show("", false);
         this_thread::sleep_for(chrono::milliseconds(250));
     }
     return 0;
