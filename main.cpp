@@ -644,7 +644,7 @@ bool read_table()
 bool save_data()
 {
     fstream data_file;
-    data_file.open("game.data", ios::out);
+    data_file.open("data.txt", ios::out);
     if (data_file.is_open())
     {
         data_file << score << endl << mode << endl;
@@ -658,7 +658,7 @@ bool read_data()
 {
     fstream data_file;
     string line1, line2;
-    data_file.open("game.data", ios::in);
+    data_file.open("data.txt", ios::in);
     if (data_file.is_open())
     {
         if (getline(data_file, line1) && getline(data_file, line2))
@@ -723,7 +723,7 @@ int main()
     vector<pair<int, pair<pair<int,int>,pair<int,int>>>> states;
     pair<int, pair<pair<int,int>,pair<int,int>>> best_state;
     srand(time(NULL));
-    old_game = is_exist("table.csv") && is_exist("game.data");
+    old_game = is_exist("table.csv") && is_exist("data.txt");
     #ifdef _WIN32
         setNonCanonicalMode();
         clear();
