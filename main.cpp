@@ -9,15 +9,18 @@
 #include <thread>
 #include <chrono>
 #ifdef _WIN32
+    #include <Windows.h>
+    #include <conio.h>
+    #define MEGA 1000
 #else
     #include <unistd.h>
     #include <termios.h>
     #include <fcntl.h>
+    #define MEGA 1000000
 #endif
-#define MEGA 1000000
 using namespace std;
 
-/* TODO: timer, saving menu, login menu*/
+/* TODO: timer */
 
 typedef enum 
 {
@@ -86,6 +89,35 @@ const string WARNING = "\033[93m";
 
 
 #ifdef _WIN32
+    void setNonCanonicalMode() 
+    {
+        HANDLE h_input =  GetStdHandle(STD_INPUT_HANDLE);
+        DWORD mode;
+        GetConsoleMode(h_input, &mode);
+        mode &= ~(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT);
+        SetConsoleMode(h_input, mode);
+    }
+
+    void restoreTerminal() 
+    {
+        HANDLE h_input =  GetStdHandle(STD_INPUT_HANDLE);
+        DWORD mode;
+        GetConsoleMode(h_input, &mode);
+        mode |= (ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT);
+        SetConsoleMode(h_input, mode);
+    }
+
+    bool keyPressed() 
+    {
+        return _kbhit() ;
+    }
+
+    char getKey()
+    {
+        char ch = _getch();
+        return ch;
+    }
+
 #else
     void setNonCanonicalMode() 
     {
@@ -693,6 +725,74 @@ int main()
     srand(time(NULL));
     old_game = is_exist("table.csv") && is_exist("game.data");
     #ifdef _WIN32
+        setNonCanonicalMode();
+        clear();
+        display_menu(counter);
+        while (true)
+        {
+            if (keyPressed())
+            {
+                key = _getch();
+                cout << "key: " << (int)key << endl;
+                if (key == -32)
+                {
+                    key1 = _getch();
+                    cout << "key1: " << key1 << endl;
+                    if (key1 == 'H')
+                    {
+                        cout << "up" << endl;
+                        counter = (3 + (counter - 1)) % 3;
+                        if (counter == 1 && !old_game)
+                            counter--;
+                    }
+                    else if (key1 == 'P')
+                    {
+                        counter = (3 + (counter + 1)) % 3;
+                        if (counter == 1 && !old_game)
+                            counter++;
+                    }
+                } else 
+                {
+                    if (key == 10 || key == 13)
+                    {
+                        if (counter == 0)
+                        {
+                            clear();
+                            cout << "Making new game..." << endl;
+                            Sleep(1 * MEGA);
+                            for (i = 0; i < 8; i++)
+                                for (j = 0; j < 8; j++)
+                                    table[i][j] = blank;
+                            for (i = 0; i < 8; i++)
+                            {
+                                fill_horizontal(i);
+                                clear();
+                                show("", false);
+                                Sleep(0.25 * MEGA);
+                            }
+                            break;
+                        } else if (counter == 1)
+                        {
+                            read_table();
+                            read_data();
+                            clear();
+                            cout << "Loading game data..." << endl;
+                            Sleep(1 * MEGA);
+                            break;
+                        } else if (counter == 2)
+                        {
+                            clear();
+                            Sleep(.5 * MEGA);
+                            return 0;
+                        }
+                    }
+                }
+                clear();
+                display_menu(counter);
+                Sleep(100);
+            }
+        }
+        restoreTerminal();
     #else
         setNonCanonicalMode();
         clear();
@@ -775,6 +875,163 @@ int main()
         n.first = -1; n.second = -1;
         scored = 0;
         #ifdef _WIN32
+            setNonCanonicalMode();
+            clear();
+            show("          use the arrow keys and select with Enter.", true);
+            while (true)
+            {
+                if (keyPressed())
+                {
+                    key = _getch();
+                    if (key == -32)
+                    {
+                        key1 = _getch();
+                        if (is_m_selected)
+                            switch (key1)
+                            {
+                                case 'H':
+                                    if (m.first > 0)
+                                    {
+                                        n.first = m.first - 1;
+                                        n.second = m.second;
+                                    } 
+                                    break;
+                                case 'P':
+                                    if (m.first < 7)
+                                    {
+                                        n.first = m.first + 1;
+                                        n.second = m.second;
+                                    } 
+                                    break;
+                                case 'K':
+                                    if (m.second > 0)
+                                    {
+                                        n.first = m.first;
+                                        n.second = m.second - 1;
+                                    } 
+                                    break;
+                                case 'M':
+                                    if (m.second < 7)
+                                    {
+                                        n.first = m.first;
+                                        n.second = m.second + 1;
+                                    } 
+                                    break;
+                            }
+                        else
+                            switch (key1)
+                            {
+                                case 'H':
+                                    if (m.first > 0) m.first--;
+                                    break;
+                                case 'P':
+                                    if (m.first < 7) m.first++;
+                                    break;
+                                case 'K':
+                                    if (m.second > 0) m.second--;
+                                    break;
+                                case 'M':
+                                    if (m.second < 7) m.second++;
+                                    break;
+                            }
+                    } else 
+                    {
+                        if (key == 10 || key == 13)
+                        {
+                            if (mode == BOMB)
+                            {
+                                score -= 120;
+                                scored -= 120;
+                                break;
+                            }
+                            if (is_m_selected)
+                            {
+                                if (mode == ROCKET)
+                                    score -= 100;
+                                    scored -= 100;
+                                break;
+                            }
+                            is_m_selected = true;
+                            if (m.first > 0)
+                            {
+                                n.first = m.first - 1;
+                                n.second = m.second;
+                            } else
+                            {
+                                n.first = m.first + 1;
+                                n.second = m.second;
+                            }
+                        } else if (key == 'b')
+                        {
+                            if (score >= 120)
+                            {
+                                mode = BOMB;
+                                is_m_selected = false;
+                            } else
+                            {
+                                clear();
+                                show("      " + HIGHLIGHT + "not enough score!" + RESET, true);
+                                Sleep(1 * MEGA);
+                            }
+                        } else if (key == 'r')
+                        {
+                            if (score >= 100)
+                            {
+                                mode = ROCKET;
+                                is_m_selected = false;
+                            } else
+                            {
+                                clear();
+                                show("      " + HIGHLIGHT + "not enough score!" + RESET, true);
+                                Sleep(1 * MEGA);
+                            }
+                        } else if (key == 'h')
+                        {
+                            if (score >= 70)
+                            {
+                                states = posible_actions();
+                                is_m_selected = true;
+                                best_state.first = 0;
+                                for (i = 0; i < states.size(); i++)
+                                    if (states[i].first > best_state.first)
+                                        best_state = states[i];
+                                m = best_state.second.first;
+                                n = best_state.second.second;
+                                score -= 70;
+                                scored -= 70;
+                            } else
+                            {                                
+                                clear();
+                                show("      " + HIGHLIGHT + "not enough score!" + RESET, true);
+                                Sleep(1 * MEGA);
+                            }
+                        } else if (key == 'c')
+                        {
+                            if (is_m_selected)
+                                is_m_selected = false;
+                            else
+                                mode = NORMAL;
+                        } else if (key == 's')
+                        {
+                            save_data();
+                            save_table();
+                            clear();
+                            cout << "Saving the game..." << endl;
+                            Sleep(1 * MEGA);
+                            return 0;
+                        }
+                    }
+                    clear();
+                    if (scored)
+                    {
+                        show("      " + WARNING +  to_string(scored) + RESET, true);
+                        Sleep(1 * MEGA);
+                    } else
+                        show("", true);
+                    Sleep(10);
+                }
+            }
+            restoreTerminal();
         #else
             setNonCanonicalMode();
             clear();
